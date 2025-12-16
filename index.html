@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI 语音全能实验室</title>
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --bg-gradient: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: 1px solid rgba(255, 255, 255, 0.2);
+            --text: #ffffff;
+            --accent: #ffeb3b;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            padding-bottom: 50px;
+        }
+
+        /* 微信引导遮罩层 */
+        #wechat-mask {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 9999;
+            text-align: right;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        #wechat-mask p {
+            color: #fff;
+            font-size: 1.2rem;
+            margin-top: 10px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        /* 顶部示波器 */
+        header {
+            width: 100%;
+            padding: 15px 0;
+            background: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            text-align: center;
+        }
+
+        canvas {
+            width: 100%;
+            height: 60px;
+            display: block;
+        }
+
+        h1 {
+            margin: 5px 0;
+            font-size: 1.4rem;
+            text-shadow: 0 0 10px rgba(0, 242, 254, 0.5);
+        }
+
+        /* 主容器 */
+        .container {
+            width: 90%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        /* 玻璃卡片 */
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: var(--glass-border);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+        }
+
+        h2 {
+            font-size: 1.1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 8px;
+            margin-top: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .badge {
+            background: var(--primary);
+            color: #000;
+            font-size: 0.6rem;
+            padding: 3px 6px;
+            border-radius: 8px;
+        }
+
+        /* 控件通用 */
+        textarea {
+            width: 100%;
+            background: rgba(0,0,0,0.2);
+            border: var(--glass-border);
+            color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+
+        select {
+            background: rgba(0,0,0,0.3);
+            color: white;
+            border: var(--glass-border);
+            padding: 5px;
+            border-radius: 5px;
+            max-width: 150px;
+        }
+
+        button {
+            width: 100%;
+            background: linear-gradient(90deg, var(--secondary), var(--primary));
+            border: none;
+            padding: 12px;
+            color: #000;
+            font-weight: bold;
+            border-radius: 50px;
+            font-size: 1rem;
+            margin-top: 5px;
+            box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+            transition: transform 0.1s;
+        }
+        button:active { transform: scale(0.95); }
+
+        button.record {
+            background: linear-gradient(90deg, #ff416c, #ff4b2b);
+            color: white;
+            box-shadow: 0 4px 10px rgba(255, 75, 43, 0.3);
+        }
+
+        button.outline {
+            background: transparent;
+            border: 1px solid var(--primary);
+            color: #fff;
+            box-shadow: none;
+            font-size: 0.8rem;
+            padding: 8px;
+            margin-top: 0;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin: 10px 0;
+        }
+        
+        input[type="range"] { flex: 1; margin: 0 10px; accent-color: var(--primary); }
+
+        .output-box {
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 8px;
+            min-height: 30px;
+            text-align: center;
+            font-size: 0.9rem;
+            margin-top: 10px;
+            word-break: break-all;
+        }
+
+        /* 游戏专用样式 */
+        .game-text {
+            font-size: 1.2rem;
+            color: var(--accent);
+            text-align: center;
+            margin: 10px 0;
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(255, 235, 59, 0.3);
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .score-display {
+            font-size: 0.8rem;
+            text-align: right;
+            color: #ccc;
+            height: 20px;
+            margin-top: 5px;
+        }
+
+        /* 隐藏不支持的功能 */
+        .hidden { display: none; }
+
+    </style>
+</head>
+<body>
+
+    <!-- 微信引导层 -->
+    <div id="wechat-mask" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#1a1a1a; z-index:9999; padding:30px; box-sizing:border-box; text-align:center;">
+        <div style="font-size: 5rem; color: #00f2fe; margin-bottom:20px;">🚀</div>
+        <h2 style="color:#fff;">请开启“实验室权限”</h2>
+        <p style="color:#ccc; font-size:1rem; line-height:1.6;">
+            由于微信安全限制，麦克风功能已被锁定。<br><br>
+            请点击右上角 <span style="color:#00f2fe; border:1px solid #00f2fe; padding:2px 8px; border-radius:4px;">•••</span><br>
+            选择 <strong style="color:#fff;">“在浏览器打开”</strong><br>
+            即可开启 AI 语音交互之旅！
+        </p>
+        <div style="margin-top:50px; color:#555; font-size:0.8rem;">—— 神经语音实验室 ——</div>
+    </div>
+    <!-- 引导代码结束 -->
+
+    <header>
+        <h1>AI 语音实验室 Mobile</h1>
+        <div id="status-bar" style="font-size: 0.8rem; color: var(--primary);">互动式波形 · 语音合成 · 变声体验</div>
+        <canvas id="visualizer"></canvas>
+        <button id="activate-btn" style="width: auto; padding: 5px 20px; font-size: 0.8rem; margin-top: 5px; background: rgba(255,255,255,0.2); border: 1px solid #fff; color: #fff;">
+            👆 点击此处激活音频 (必须)
+        </button>
+    </header>
+
+    <div class="container">
+
+        <!-- 1. TTS 语音合成 (恢复：带下拉框、滑块、快乐/严肃/机械按钮) -->
+        <div class="card">
+            <h2>
+                🗣️ 语音合成 (TTS)
+                <span class="badge">情感模拟</span>
+            </h2>
+            <textarea id="tts-input" rows="3">这里是我们的创新展示，请调节下方参数，感受AI的情绪变化。</textarea>
+            
+            <div class="control-row">
+                <span style="font-size: 0.9rem">选择音色:</span>
+                <select id="voice-select"></select>
+            </div>
+
+            <div class="btn-group">
+                <button class="outline" onclick="setEmotion('happy')">😄 快乐</button>
+                <button class="outline" onclick="setEmotion('serious')">😐 严肃</button>
+                <button class="outline" onclick="setEmotion('robot')">🤖 机械</button>
+            </div>
+            
+            <div class="control-row" style="margin-top:15px">
+                <span style="font-size:0.8rem">语速 <span id="rate-val">1.0</span></span>
+                <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1">
+            </div>
+            <div class="control-row">
+                <span style="font-size:0.8rem">音调 <span id="pitch-val">1.0</span></span>
+                <input type="range" id="pitch" min="0.1" max="2" step="0.1" value="1">
+            </div>
+
+            <button onclick="speak()">🔊 播放合成语音</button>
+        </div>
+
+        <!-- 2. 变声器 (恢复：带怪兽、花栗鼠、原声按钮) -->
+        <div class="card">
+            <h2>
+                🎤 实时变声器
+                <span class="badge">信号处理</span>
+            </h2>
+            <p style="font-size: 0.8rem; opacity: 0.7; margin-top:0;">
+                录制你的声音，体验数字信号处理带来的音色变换（模拟教材中的声码器原理）。
+            </p>
+            
+            <div class="output-box" id="recorder-status">等待录音...</div>
+
+            <!-- 录音按钮 -->
+            <button class="record" id="rec-btn" style="user-select: none; -webkit-user-select: none;">
+                🎙️ 按住 说话 (录音)
+            </button>
+            
+            <div class="control-row" style="margin-top: 15px;">
+                <span style="font-size:0.9rem">变声效果:</span>
+                <div class="btn-group" style="flex: 1; margin-top: 0; justify-content: flex-end;">
+                    <button class="outline" onclick="playBack(0.6)">👹 怪兽</button>
+                    <button class="outline" onclick="playBack(2.0)">🐿️ 花栗鼠</button>
+                    <button class="outline" onclick="playBack(1.0)">👤 原声</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 绕口令挑战 (这是唯一改变的模块) -->
+        <div class="card" id="asr-card">
+            <h2>🏆 绕口令挑战 <span class="badge">ASR测试</span></h2>
+            <div style="text-align: center; margin-bottom:10px;">
+                <button class="outline" style="width: auto; padding: 5px 15px;" onclick="changeTopic()">🔄 换一个挑战</button>
+            </div>
+            
+            <div class="game-text" id="challenge-text">吃葡萄不吐葡萄皮</div>
+            
+            <div class="output-box" id="asr-output">点击按钮，大声朗读👆</div>
+            <div class="score-display" id="score-text"></div>
+
+            <button id="asr-btn" onclick="toggleASR()">🎤 按下开始识别</button>
+            <div style="font-size: 0.7rem; color: #aaa; text-align: center; margin-top: 5px;">*需使用 Safari (iOS) 或 Chrome (Android)</div>
+        </div>
+
+    </div>
+
+    <script>
+        // === 0. 微信/环境检测 ===
+        function checkEnvironment() {
+            const ua = navigator.userAgent.toLowerCase();
+            const isWeChat = ua.match(/MicroMessenger/i) == "micromessenger";
+            const isQQ = ua.match(/QQ/i) == "qq";
+            
+            if (isWeChat || isQQ) {
+                document.getElementById('wechat-mask').style.display = 'block';
+                document.getElementById('status-bar').innerText = "环境限制：请在系统浏览器打开";
+                // 禁用 ASR 和 录音
+                document.getElementById('asr-btn').disabled = true;
+                document.getElementById('asr-btn').innerText = "微信内不支持识别";
+                document.getElementById('rec-btn').disabled = true;
+            }
+        }
+        window.onload = checkEnvironment;
+
+        // === 1. 音频引擎 (Web Audio API) ===
+        let audioCtx, analyser, dataArray, canvasCtx, canvas;
+        let isAudioInit = false;
+
+        async function initAudio() {
+            if (isAudioInit) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                
+                // 解决iOS静音
+                const buffer = audioCtx.createBuffer(1, 1, 22050); 
+                const source = audioCtx.createBufferSource(); 
+                source.buffer = buffer; 
+                source.connect(audioCtx.destination); 
+                source.start(0); 
+
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 128;
+                
+                canvas = document.getElementById('visualizer');
+                canvasCtx = canvas.getContext('2d');
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = canvas.clientWidth * dpr;
+                canvas.height = canvas.clientHeight * dpr;
+                canvasCtx.scale(dpr, dpr);
+
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const source = audioCtx.createMediaStreamSource(stream);
+                    source.connect(analyser);
+                    draw();
+                    document.getElementById('activate-btn').style.display = 'none';
+                    document.getElementById('status-bar').innerText = "✅ 音频引擎已就绪";
+                } catch(err) {
+                    console.log(err);
+                    document.getElementById('status-bar').innerText = "⚠️ 仅播放模式 (无麦克风权限)";
+                    draw();
+                }
+
+                isAudioInit = true;
+            } catch (e) {
+                alert("浏览器不支持音频功能");
+            }
+        }
+
+        document.getElementById('activate-btn').addEventListener('click', initAudio);
+
+        function draw() {
+            requestAnimationFrame(draw);
+            const w = canvas.width / (window.devicePixelRatio||1);
+            const h = canvas.height / (window.devicePixelRatio||1);
+            
+            canvasCtx.clearRect(0, 0, w, h);
+            canvasCtx.fillStyle = 'rgba(255,255,255,0.6)';
+            
+            if(analyser) analyser.getByteFrequencyData(dataArray);
+            
+            const barWidth = (w / dataArray.length) * 2.5;
+            let x = 0;
+            for(let i = 0; i < dataArray.length; i++) {
+                const barHeight = (dataArray[i]/255) * h;
+                canvasCtx.fillRect(x, h - barHeight, barWidth, barHeight);
+                x += barWidth + 2;
+            }
+        }
+
+        // === 2. TTS 逻辑 (恢复完整版) ===
+        const synth = window.speechSynthesis;
+        const voiceSelect = document.getElementById('voice-select');
+        const rateInput = document.getElementById('rate');
+        const pitchInput = document.getElementById('pitch');
+        
+        function populateVoices() {
+            const voices = synth.getVoices();
+            voiceSelect.innerHTML = '';
+            voices.sort((a, b) => a.lang.includes('zh') ? -1 : 1);
+            voices.forEach(voice => {
+                const option = document.createElement('option');
+                option.textContent = `${voice.name} (${voice.lang})`;
+                option.value = voice.name;
+                voiceSelect.appendChild(option);
+            });
+        }
+        
+        populateVoices();
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = populateVoices;
+        }
+
+        rateInput.oninput = () => document.getElementById('rate-val').innerText = rateInput.value;
+        pitchInput.oninput = () => document.getElementById('pitch-val').innerText = pitchInput.value;
+
+        function setEmotion(type) {
+            // 恢复快乐/严肃/机械的参数
+            if(type === 'happy') {
+                rateInput.value = 1.2; pitchInput.value = 1.2;
+            } else if (type === 'serious') {
+                rateInput.value = 0.8; pitchInput.value = 0.8;
+            } else if (type === 'robot') {
+                rateInput.value = 0.6; pitchInput.value = 0.5;
+            }
+            document.getElementById('rate-val').innerText = rateInput.value;
+            document.getElementById('pitch-val').innerText = pitchInput.value;
+            speak("参数已调整，现在我是这个感觉！");
+        }
+
+        function speak(textOverride) {
+            if(!isAudioInit) initAudio();
+            if(synth.speaking) synth.cancel();
+
+            const text = textOverride || document.getElementById('tts-input').value;
+            const utter = new SpeechSynthesisUtterance(text);
+            
+            const voices = synth.getVoices();
+            const selectedVoice = voices.find(v => v.name === voiceSelect.value);
+            if(selectedVoice) utter.voice = selectedVoice;
+
+            utter.rate = rateInput.value;
+            utter.pitch = pitchInput.value;
+            synth.speak(utter);
+        }
+
+        // === 3. 变声器 (恢复完整版) ===
+        let mediaRecorder;
+        let audioChunks = [];
+        let audioBlob = null;
+        const recBtn = document.getElementById('rec-btn');
+
+        recBtn.addEventListener('touchstart', startRec, {passive:false});
+        recBtn.addEventListener('touchend', stopRec);
+        recBtn.addEventListener('mousedown', startRec);
+        recBtn.addEventListener('mouseup', stopRec);
+
+        async function startRec(e) {
+            e.preventDefault();
+            if(!isAudioInit) await initAudio();
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    audioBlob = new Blob(audioChunks, {type:'audio/webm'});
+                    document.getElementById('recorder-status').innerText = "✅ 录音完成，请点击变声";
+                };
+                mediaRecorder.start();
+                recBtn.innerText = "🛑 正在录音...";
+                recBtn.style.transform = "scale(0.95)";
+                recBtn.style.background = "#ff4b2b";
+            } catch(err) {
+                alert("无法访问麦克风");
+            }
+        }
+
+        function stopRec() {
+            if(mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                recBtn.innerText = "🎙️ 按住 说话 (录音)";
+                recBtn.style.transform = "scale(1)";
+                recBtn.style.background = "";
+            }
+        }
+
+        function playBack(rate) {
+            if(!audioBlob) return alert("请先录音");
+            const reader = new FileReader();
+            reader.onload = function() {
+                audioCtx.decodeAudioData(this.result, function(buffer) {
+                    const src = audioCtx.createBufferSource();
+                    src.buffer = buffer;
+                    src.playbackRate.value = rate;
+                    src.connect(audioCtx.destination);
+                    if(analyser) src.connect(analyser);
+                    src.start(0);
+                });
+            };
+            reader.readAsArrayBuffer(audioBlob);
+        }
+
+        // === 4. 绕口令挑战 (已加入) ===
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        let isRecog = false;
+        
+        const topics = [
+            "吃葡萄不吐葡萄皮",
+            "八百标兵奔北坡",
+            "黑化肥发灰会挥发",
+            "扁担宽板凳长",
+            "刘奶奶找牛奶奶买牛奶"
+        ];
+        let currentTopicIdx = 0;
+
+        function changeTopic() {
+            currentTopicIdx = (currentTopicIdx + 1) % topics.length;
+            document.getElementById('challenge-text').innerText = topics[currentTopicIdx];
+            document.getElementById('asr-output').innerText = "点击按钮，大声朗读👆";
+            document.getElementById('score-text').innerText = "";
+        }
+        
+        if(SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'zh-CN';
+            recognition.continuous = false;
+            
+            recognition.onstart = () => {
+                isRecog = true;
+                document.getElementById('asr-btn').innerText = "🛑 正在听...";
+                document.getElementById('asr-btn').classList.add('record');
+                document.getElementById('asr-output').innerText = "Listening...";
+            };
+            
+            recognition.onend = () => {
+                isRecog = false;
+                document.getElementById('asr-btn').innerText = "🎤 按下开始识别";
+                document.getElementById('asr-btn').classList.remove('record');
+            };
+
+            recognition.onresult = (e) => {
+                const transcript = e.results[0][0].transcript;
+                document.getElementById('asr-output').innerText = "识别结果: " + transcript;
+                calculateScore(transcript);
+            };
+
+            recognition.onerror = (e) => {
+                document.getElementById('asr-output').innerText = "识别失败 (网络或权限问题)";
+            };
+        } else {
+            document.getElementById('asr-card').classList.add('hidden');
+        }
+
+        function toggleASR() {
+            if(!recognition) return;
+            if(isRecog) recognition.stop();
+            else {
+                if(!isAudioInit) initAudio();
+                recognition.start();
+            }
+        }
+
+        function calculateScore(actual) {
+            const target = topics[currentTopicIdx];
+            let match = 0;
+            for(let char of actual) {
+                if(target.includes(char)) match++;
+            }
+            let score = Math.floor((match / Math.max(target.length, actual.length)) * 100);
+            if(score > 100) score = 100;
+            
+            const scoreDisplay = document.getElementById('score-text');
+            scoreDisplay.innerText = `匹配度: ${score}%`;
+            
+            if(score === 100) {
+                scoreDisplay.style.color = "#00ff00";
+                speak("太棒了，完全正确！");
+            } else if (score > 60) {
+                scoreDisplay.style.color = "yellow";
+            } else {
+                scoreDisplay.style.color = "#ff4b2b";
+                if(Math.random() > 0.5) speak("哎呀，这句有点难哦。");
+            }
+        }
+
+    </script>
+</body>
+</html>
